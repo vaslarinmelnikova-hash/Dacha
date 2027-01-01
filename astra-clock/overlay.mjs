@@ -1,4 +1,4 @@
-const labels = {
+export const labels = {
   person: 'Человек', bicycle: 'Велосипед', car: 'Автомобиль', motorcycle: 'Мотоцикл',
   airplane: 'Самолёт', bus: 'Автобус', train: 'Поезд', truck: 'Грузовик', boat: 'Лодка',
   'traffic light': 'Светофор', 'fire hydrant': 'Гидрант', 'stop sign': 'Знак «Стоп»',

@@ -31,6 +31,8 @@ const objects = {
   223: 'Принтер', 276: 'Роутер', 278: 'Тостер', 302: 'Душ', 311: 'Посудомойка',
 };
 
+export const roomLabels = new Set([...Object.values(regions), ...Object.values(objects)]);
+
 // Appliance close-ups are easily confused with plumbing and kitchen fixtures.
 // Prefer the object detector over uncertain semantic regions for these.
 const fixtures = new Set(['Раковина', 'Ванна', 'Унитаз', 'Плита', 'Духовка',
