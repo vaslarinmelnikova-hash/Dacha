@@ -40,3 +40,16 @@ test('does not invent a time on blank frames or coincident hands', () => {
   assert.equal(readClock(frame(12, 0), 120), null);
   assert.equal(readClock(frame(11, 59), 120), null);
 });
+
+test('does not extend the short hand into a nearby printed mark', () => {
+  const face = frame(3, 0);
+  for (let y = 156; y <= 164; y++) {
+    for (let x = 236; x <= 260; x++) {
+      const i = 4 * (y * 320 + x);
+      face.data.fill(20, i, i + 3);
+    }
+  }
+  const result = readClock(face, 120);
+  assert.equal(result.hours, 3);
+  assert.ok(result.hour.length < .65);
+});

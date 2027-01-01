@@ -19,7 +19,8 @@ function ray(gray, size, x, y, radius, angle, step) {
       length = r;
       misses = 0;
       score += Math.min(1, contrast / 80) * step;
-    } else if (++misses * step > .075) {
+    } else if (++misses * step > (r > .45 ? .04 : .075)) {
+      // Don't bridge the gap from a short hand into a printed numeral.
       break;
     }
   }
@@ -61,6 +62,7 @@ function interpret(hands) {
   for (const minute of hands) {
     for (const hour of hands) {
       if (distance(hour.angle, minute.angle) < 15 || minute.length < .52 || hour.length < .36) continue;
+      if (hour.score < .23 || minute.score < .28) continue;
       const minutes = Math.round(minute.angle / 6) % 60;
       const hours = Math.round((hour.angle - minutes / 2) / 30);
       const error = distance(hour.angle, hours * 30 + minutes / 2);
@@ -98,7 +100,7 @@ export function readClock({ data, width: size, height }, radius) {
       let score = -Math.hypot(u, v) * .06;
       for (const p of pair.slice(0, 2)) {
         const side = d => ray(gray, size, cx, cy, radius, p.angle + d, .04).score;
-        score += p.score + .15 * Math.min(side(-3), side(3));
+        score += Math.min(.48, p.score) + .15 * Math.min(side(-3), side(3));
       }
       if (score > best) {
         best = score;
