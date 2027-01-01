@@ -107,7 +107,7 @@ header button { height: 38px; border-radius: 22px; color: #dad8f6; }
   inset: 12.5%;
   border-radius: 50%;
   border: 1.5px dashed #fff9;
-  box-shadow: 0 0 0 100px #07062461;
+  box-shadow: 0 0 0 200px #07062461;
 }
 .guide::before, .guide::after {
   position: absolute;
