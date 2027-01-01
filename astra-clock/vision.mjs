@@ -1,0 +1,326 @@
+import { leaveClock } from './app.mjs';
+import { createEngine } from './engine.mjs';
+import { drawScene, fit, stabilize } from './overlay.mjs';
+import coffee from './coffee.jpg';
+import workspace from './workspace.jpg';
+import cafe from './cafe.jpg';
+
+const $ = selector => document.querySelector(selector);
+const screen = $('#vision');
+const scene = $('#scene');
+const video = $('#scene video');
+const still = $('#still').getContext('2d');
+const marks = $('#marks').getContext('2d');
+const sample = document.createElement('canvas').getContext('2d');
+const examples = [coffee, workspace, cafe];
+const layers = { objects: true, hands: true };
+let example = innerWidth > innerHeight ? 1 : 0;
+let facing = 'environment';
+let engine, ready = false, busy = false, failed = false;
+let source, result, notice = '', generation = 0, inputId = 0, timer;
+
+function layout() {
+  const { width: w, height: h } = scene.getBoundingClientRect();
+  const viewport = { x: 0, y: 0, w, h };
+  const top = screen.classList.contains('focus') ? 12 : $('#vision header').getBoundingClientRect().bottom + 16;
+  const bottom = $('#vision-controls').getBoundingClientRect().top - 12;
+  const safe = { x: 12, y: top, w: w - 24, h: Math.max(48, bottom - top) };
+  let view = viewport;
+  if (source) {
+    const ratio = source.width / source.height;
+    const full = screen.dataset.input === 'demo' && Math.abs(Math.log(ratio / (w / h))) < .55;
+    view = fit(source.width, source.height, full ? viewport : safe, full);
+  }
+  return { viewport, safe, view };
+}
+
+function resizeCanvas(ctx, { w, h }) {
+  const scale = Math.min(window.devicePixelRatio, 2);
+  const width = Math.round(w * scale), height = Math.round(h * scale);
+  if (ctx.canvas.width !== width || ctx.canvas.height !== height) {
+    ctx.canvas.width = width;
+    ctx.canvas.height = height;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  }
+  ctx.clearRect(0, 0, w, h);
+}
+
+function paint() {
+  if (screen.hidden) return;
+  const { viewport, safe, view } = layout();
+  if (source) {
+    resizeCanvas(still, viewport);
+    still.drawImage(source, view.x, view.y, view.w, view.h);
+  }
+  resizeCanvas(marks, viewport);
+  if (result) drawScene(marks, result, view, safe);
+}
+
+function render() {
+  const live = screen.dataset.input === 'live';
+  const loading = screen.dataset.input === 'loading';
+  const count = result ? result.boxes.length + result.palms.length : 0;
+  const summary = result ? `Предметы: ${result.boxes.length}. Руки: ${result.palms.length}.` : '';
+  if ($('#detected').textContent !== summary) $('#detected').textContent = summary;
+  $('#objects span').textContent = result && layers.objects ? result.boxes.length : '–';
+  $('#hands span').textContent = result && layers.hands ? result.palms.length : '–';
+  $('#examples').hidden = live;
+  $('#flip').hidden = !live;
+  $('#start').disabled = loading;
+  $('#start span').textContent = live ? 'Стоп-кадр' : loading ? 'Подключение…' : 'Открыть камеру';
+  $('#start use').setAttribute('href', live ? '#i-pause' : '#i-camera');
+  $('#retry').hidden = !failed;
+  scene.classList.toggle('busy', !result && !failed && (layers.objects || layers.hands));
+  let text = notice;
+  if (failed) text = 'Не удалось запустить распознавание. Проверь интернет и поддержку WebGL.';
+  else if (!text && !layers.hands && !layers.objects) text = 'Включи слой «Предметы» или «Руки»';
+  else if (!text && !ready) text = 'Загружаю модели зрения…';
+  else if (!text && result && !count) text = live ? 'Ищу в кадре…' : 'В выбранных слоях ничего не найдено';
+  if ($('#notice').textContent !== text) $('#notice').textContent = text;
+  paint();
+}
+
+// The sample uses exactly the crop visible in the full-viewport video,
+// including front camera mirroring. Photos are analyzed without clipping.
+function capture(ctx, limit) {
+  const width = source ? source.width : scene.clientWidth;
+  const height = source ? source.height : scene.clientHeight;
+  const scale = limit / Math.max(width, height);
+  ctx.canvas.width = Math.max(1, Math.round(width * scale));
+  ctx.canvas.height = Math.max(1, Math.round(height * scale));
+  const w = ctx.canvas.width, h = ctx.canvas.height;
+  if (source) {
+    ctx.drawImage(source, 0, 0, w, h);
+  } else {
+    const dst = fit(video.videoWidth, video.videoHeight, { x: 0, y: 0, w, h }, true);
+    if (scene.classList.contains('mirror')) ctx.setTransform(-1, 0, 0, 1, w, 0);
+    ctx.drawImage(video, dst.x, dst.y, dst.w, dst.h);
+  }
+}
+
+function schedule(delay = 0) {
+  clearTimeout(timer);
+  if (screen.hidden || document.hidden || busy || !ready || failed) return;
+  if (!source && screen.dataset.input !== 'live') return;
+  if (!layers.objects && !layers.hands) return;
+  timer = setTimeout(analyze, delay);
+}
+
+async function analyze() {
+  if (!source && (video.readyState < 2 || !video.videoWidth)) return schedule(80);
+  const id = generation;
+  const start = performance.now();
+  busy = true;
+  try {
+    capture(sample, 720);
+    const next = await engine.detect(sample.canvas, { ...layers, live: !source });
+    if (id === generation) {
+      if (!source) next.boxes = stabilize(next.boxes, result?.boxes);
+      result = next;
+      render();
+    }
+  } catch (error) {
+    if (id === generation) fail(error);
+  } finally {
+    busy = false;
+    if (id !== generation || !source) schedule(Math.max(0, 85 - (performance.now() - start)));
+  }
+}
+
+function fail(error) {
+  console.error('ASTRA Vision:', error);
+  failed = true;
+  ready = false;
+  result = null;
+  engine.close();
+  engine = null;
+  render();
+}
+
+async function load() {
+  failed = false;
+  const instance = createEngine();
+  engine = instance;
+  render();
+  try {
+    await instance.start();
+    if (instance !== engine) return;
+    ready = true;
+    render();
+    schedule();
+  } catch (error) {
+    if (instance === engine) fail(error);
+  }
+}
+
+function clearInput() {
+  generation++;
+  inputId++;
+  clearTimeout(timer);
+  video.srcObject?.getTracks().forEach(track => track.stop());
+  video.srcObject = null;
+  still.canvas.hidden = true;
+  scene.classList.remove('mirror');
+  scene.style.removeProperty('--photo');
+  source = result = null;
+  notice = '';
+}
+
+function showImage(image, type, message = '') {
+  clearInput();
+  source = image;
+  screen.dataset.input = type;
+  notice = message;
+  still.canvas.hidden = false;
+  if (type === 'demo') scene.style.setProperty('--photo', `url("${examples[example]}")`);
+  render();
+  schedule();
+}
+
+async function openImage(url, isDemo, message = '') {
+  if (screen.dataset.input === 'loading') {
+    clearInput();
+    screen.dataset.input = 'photo';
+  }
+  const id = ++inputId;
+  const image = new Image();
+  image.src = url;
+  try {
+    await image.decode();
+    if (id === inputId) showImage(image, isDemo ? 'demo' : 'photo', message);
+  } catch {
+    if (id !== inputId) return;
+    notice = 'Не удалось открыть снимок. Попробуй JPEG или PNG.';
+    render();
+  } finally {
+    if (!isDemo) URL.revokeObjectURL(url);
+  }
+}
+
+function demo(message) {
+  clearInput();
+  screen.dataset.input = 'demo';
+  openImage(examples[example], true, message);
+}
+
+async function openCamera() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    notice = 'Нет доступа к видеопотоку. Открой страницу по HTTPS или выбери снимок.';
+    render();
+    return;
+  }
+  clearInput();
+  const id = inputId;
+  screen.dataset.input = 'loading';
+  render();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 1280 } },
+    });
+    if (id !== inputId) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    video.srcObject = stream;
+    await video.play();
+    if (id !== inputId) return;
+    const track = stream.getVideoTracks()[0];
+    scene.classList.toggle('mirror', (track.getSettings().facingMode || facing) === 'user');
+    track.onended = () => { if (video.srcObject === stream) demo('Камера отключена.'); };
+    screen.dataset.input = 'live';
+    render();
+    schedule();
+  } catch (error) {
+    if (id === inputId) demo(error.name === 'NotAllowedError'
+      ? 'Разреши доступ к камере в браузере или выбери фото.'
+      : 'Камера недоступна. Можно выбрать фото из галереи.');
+  }
+}
+
+$('#start').onclick = () => {
+  if (screen.dataset.input !== 'live') return openCamera();
+  if (video.readyState < 2) return;
+  const snapshot = document.createElement('canvas');
+  capture(snapshot.getContext('2d'), 1440);
+  showImage(snapshot, 'frozen');
+};
+$('#flip').onclick = () => {
+  facing = facing === 'environment' ? 'user' : 'environment';
+  openCamera();
+};
+$('#gallery').onclick = () => $('#scene-file').click();
+$('#scene-file').onchange = event => {
+  const file = event.target.files[0];
+  if (file) openImage(URL.createObjectURL(file), false);
+  event.target.value = '';
+};
+$('#examples').onclick = () => {
+  if (screen.dataset.input === 'demo') example = (example + 1) % examples.length;
+  demo();
+};
+$('#guide').onclick = () => $('#vision-help').showModal();
+$('#retry').onclick = load;
+for (const key of Object.keys(layers)) {
+  const toggle = $(`#${key}`);
+  toggle.onclick = () => {
+    layers[key] = !layers[key];
+    toggle.setAttribute('aria-pressed', String(layers[key]));
+    generation++;
+    result = null;
+    notice = '';
+    render();
+    schedule();
+  };
+}
+
+function focusMode(enabled) {
+  screen.classList.toggle('focus', enabled);
+  $('#expand').setAttribute('aria-pressed', String(enabled));
+  $('#expand').title = enabled ? 'Вернуть управление' : 'На весь экран';
+  $('#expand').setAttribute('aria-label', $('#expand').title);
+  paint();
+}
+$('#expand').onclick = async () => {
+  const enable = !screen.classList.contains('focus');
+  focusMode(enable);
+  // iPhone Safari can fill the visible viewport without the Fullscreen API.
+  if (enable && document.fullscreenEnabled) await document.documentElement.requestFullscreen().catch(() => {});
+  if (!enable && document.fullscreenElement) await document.exitFullscreen();
+};
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) focusMode(false); });
+
+function switchMode() {
+  const clock = location.hash === '#clock';
+  if (clock === screen.hidden && (clock || engine)) return;
+  screen.hidden = clock;
+  $('#clock').hidden = !clock;
+  if (clock) {
+    screen.dataset.input = '';
+    clearInput();
+    engine?.close();
+    engine = null;
+    ready = false;
+  } else {
+    leaveClock();
+    demo();
+    load();
+  }
+}
+$('#to-clock').onclick = () => { location.hash = 'clock'; };
+$('#to-vision').onclick = () => { location.hash = 'vision'; };
+window.addEventListener('hashchange', switchMode);
+window.addEventListener('resize', () => {
+  if (screen.dataset.input === 'live') {
+    generation++;
+    result = null;
+    schedule();
+  }
+  paint();
+});
+function suspend() {
+  clearTimeout(timer);
+  if (['live', 'loading'].includes(screen.dataset.input)) demo('Камера остановлена.');
+}
+window.addEventListener('pagehide', suspend);
+document.addEventListener('visibilitychange', () => document.hidden ? suspend() : schedule());
+switchMode();

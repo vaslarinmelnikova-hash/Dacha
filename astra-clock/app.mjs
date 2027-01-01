@@ -7,7 +7,7 @@ const ctx = frame.getContext('2d');
 const overlay = $('#overlay').getContext('2d');
 const sample = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
 sample.canvas.width = sample.canvas.height = 320;
-const video = $('video');
+const video = $('#scanner video');
 const camera = $('#camera');
 const zoom = $('#zoom input');
 const speak = $('#speak');
@@ -98,7 +98,7 @@ $('#demo').onclick = () => {
   if (mode === 'demo') example = (example + 1) % examples.length;
   demo();
 };
-$('#help').onclick = () => $('dialog').showModal();
+$('#help').onclick = () => $('#clock-help').showModal();
 
 function liveFrame(now) {
   if (mode !== 'live') return;
@@ -156,6 +156,11 @@ camera.onclick = async () => {
 
 function stopCamera() {
   if (mode === 'live' || mode === 'loading') demo('Камера остановлена.');
+}
+export function leaveClock() {
+  request++;
+  stopCamera();
+  window.speechSynthesis?.cancel();
 }
 window.addEventListener('pagehide', stopCamera);
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopCamera(); });
