@@ -9,6 +9,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23191734'/%3E%3Cpath fill='%23b29cff' d='M20 2Q21 19 38 20Q21 21 20 38Q19 21 2 20Q19 19 20 2'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="vision.css">
+  <link rel="stylesheet" href="assistant.css">
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -24,6 +25,15 @@
     <symbol id="i-voice" viewBox="0 0 24 24">
       <path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q6 6 0 12"/>
     </symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24">
+      <rect x="8.5" y="2" width="7" height="13" rx="3.5"/>
+      <path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-3 0h6"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4M7 9h10M7 12h10M7 15h6"/></symbol>
+    <symbol id="i-translate" viewBox="0 0 24 24"><path d="M2 5h12M8 2v3m4 0Q10 14 3 17M5 9q1 4 6 6m1 6 5-12 5 12m-8-4h6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 10v4m5-8v12m5-16v20m5-16v12m5-8v4" stroke-width="2.4"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24">
       <path d="M20 4v6h-6M4 20v-6h6M20 10a8.2 8.2 0 0 0-15-3M4 14a8.2 8.2 0 0 0 15 3"/>
     </symbol>
@@ -74,12 +84,18 @@
     </header>
     <div id="vision-controls">
       <p id="notice" role="status"></p>
+      <button id="search-status" hidden><svg><use href="#i-search"/></svg><span></span><svg><use href="#i-close"/></svg></button>
+      <button id="gesture-status" hidden><svg><use href="#i-hand"/></svg><span></span></button>
+      <button id="answer" hidden><svg><use href="#i-voice"/></svg><span role="status"></span><svg><use href="#i-close"/></svg></button>
       <button id="retry" hidden>Загрузить ещё раз</button>
       <div id="room-results" role="group" aria-label="Выбери, что подсветить" hidden></div>
-      <button id="room" disabled>
-        <svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3Zm6 10v-7h6v7"/></svg>
-        <span>Анализ комнаты</span><small>≈ 45 МБ</small>
-      </button>
+      <div class="modes">
+        <button id="assistant"><svg><use href="#i-wave"/></svg>Ассистент</button>
+        <button id="room" disabled>
+          <svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3Zm6 10v-7h6v7"/></svg>
+          <span>Анализ комнаты</span><small>≈ 45 МБ</small>
+        </button>
+      </div>
       <div class="layers">
         <button id="objects" aria-pressed="true"><svg><use href="#i-box"/></svg>Предметы<span>–</span></button>
         <button id="hands" aria-pressed="true"><svg><use href="#i-hand"/></svg>Руки<span>–</span></button>
@@ -145,11 +161,58 @@
       Кадры остаются на устройстве
     </footer>
   </main>
+  <dialog id="assistant-panel" aria-labelledby="assistant-title">
+    <header>
+      <h2 id="assistant-title"><svg class="mark"><use href="#i-brand"/></svg>Ассистент</h2>
+      <button class="dismiss" aria-label="Закрыть ассистента"><svg><use href="#i-close"/></svg></button>
+    </header>
+    <button id="listen" aria-label="Сказать команду" aria-pressed="false"><svg><use href="#i-mic"/></svg></button>
+    <strong id="prompt" role="status">Нажми и скажи команду</strong>
+    <p id="voice-hint">Например: «Астра, найди телефон»</p>
+    <form id="command">
+      <input aria-label="Команда или название предмета" placeholder="Команда или предмет" maxlength="120" autocomplete="off" enterkeyhint="send" required>
+      <button aria-label="Выполнить"><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+    </form>
+    <div class="shortcuts">
+      <button data-action="describe"><svg><use href="#i-scan"/></svg>Что в кадре?</button>
+      <button data-action="find"><svg><use href="#i-search"/></svg>Поиск</button>
+      <button data-action="read"><svg><use href="#i-text"/></svg>Читать текст</button>
+      <button data-action="translate"><svg><use href="#i-translate"/></svg>Перевести</button>
+    </div>
+    <button id="gestures" aria-pressed="false"><svg><use href="#i-hand"/></svg>Жесты в камере<i></i></button>
+    <p id="gesture-hint" hidden>Удерживай жест секунду: ладонь — что в кадре, два пальца V — читать текст, кулак — стоп. Включи слой «Руки».</p>
+    <p class="privacy">Чтение по фото и перевод работают на устройстве. Для речи браузер может использовать онлайн-сервисы.</p>
+  </dialog>
+  <dialog id="reader" aria-labelledby="reader-title">
+    <header>
+      <h2 id="reader-title"><svg class="mark"><use href="#i-brand"/></svg>Текст</h2>
+      <button id="reader-mic" aria-label="Сказать команду для текста" aria-pressed="false"><svg><use href="#i-mic"/></svg></button>
+      <button class="dismiss" aria-label="Закрыть текст"><svg><use href="#i-close"/></svg></button>
+    </header>
+    <div class="pages">
+      <button id="original" aria-pressed="true">Оригинал</button>
+      <button id="translated" aria-pressed="false">Перевод</button>
+    </div>
+    <div id="reading" role="status">
+      <svg class="mark"><use href="#i-brand"/></svg>
+      <strong></strong>
+      <progress max="100"></progress>
+    </div>
+    <textarea id="document-text" aria-label="Текст с изображения" placeholder="Введи или вставь текст…" spellcheck="false" maxlength="16000"></textarea>
+    <p id="reading-note" role="status"></p>
+    <div class="reader-tools">
+      <button id="direction" title="Сменить язык оригинала"></button>
+      <button id="copy-text" aria-label="Скопировать текст"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5q0-2-3-2H6Q3 3 3 6v6q0 3 2 3"/></svg></button>
+      <button id="read-aloud"><svg><use href="#i-voice"/></svg><span>Озвучить</span></button>
+    </div>
+  </dialog>
   <dialog id="vision-help">
     <h2>Зрение ASTRA</h2>
     <p>Кадры обрабатываются прямо на устройстве. Для первого запуска загружаются модели распознавания. Доступ к камере нужен только для прямого эфира.</p>
     <ol>
       <li>Открой камеру, выбери снимок из галереи или смени пример кнопкой «Демо».</li>
+      <li><b>Ассистент</b> — нажми микрофон и скажи «Что в кадре?», «Прочитай текст», «Переведи», «Найди чашку», «Анализ комнаты» или «Стоп». Можно ввести название предмета вручную. Поиск двери или шкафа сам запускает анализ комнаты.</li>
+      <li>Для чтения сними печатный текст прямо и при хорошем освещении. Попробуй демо с объявлением. Для перевода между русским и английским загружается до 29 МБ на направление. Оригинал можно исправить.</li>
       <li><b>Предметы</b> — рамки и названия. Процент показывает уверенность модели, а не гарантию. Она знает 80 категорий и может ошибаться.</li>
       <li><b>Анализ комнаты</b> остановит камеру или возьмёт выбранное фото. При первом запуске загрузится ещё около 45 МБ. Нажми на название, чтобы увидеть рамку. Знак «?» означает слабую уверенность. Попробуй общий план при хорошем освещении.</li>
       <li><em>Руки</em> — покажи одну или две кисти целиком. Кружками отмечены кончики пальцев.</li>

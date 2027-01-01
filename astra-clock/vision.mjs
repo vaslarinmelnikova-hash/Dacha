@@ -1,10 +1,12 @@
 import { leaveClock } from './app.mjs';
 import { createEngine } from './engine.mjs';
+import { createAssistant } from './assistant.mjs';
 import { drawScene, fit, stabilize } from './overlay.mjs';
 import coffee from './coffee.jpg';
 import workspace from './workspace.jpg';
 import cafe from './cafe.jpg';
 import livingRoom from './living-room.jpg';
+import noticeBoard from './notice-board.svg?url&no-inline';
 
 const $ = selector => document.querySelector(selector);
 const screen = $('#vision');
@@ -13,13 +15,32 @@ const video = $('#scene video');
 const still = $('#still').getContext('2d');
 const marks = $('#marks').getContext('2d');
 const sample = document.createElement('canvas').getContext('2d');
-const examples = [coffee, workspace, cafe, livingRoom];
+const examples = [coffee, workspace, cafe, livingRoom, noticeBoard];
 const layers = { objects: true, hands: true };
 let example = innerWidth > innerHeight ? 1 : 0;
 let facing = 'environment';
 let engine, ready = false, busy = false, failed = false;
 let source, result, notice = '', generation = 0, inputId = 0, timer;
 let room, roomLoaded = false;
+const assistant = createAssistant({
+  paint,
+  live: () => screen.dataset.input === 'live',
+  hands: () => layers.hands,
+  enable: key => { if (!layers[key]) $(`#${key}`).click(); },
+  camera: openCamera,
+  boxes: () => room ? room.boxes : result?.boxes,
+  room: () => !!room,
+  scanRoom: () => { if (!room) $('#room').click(); },
+  cancelScan: () => { if (room?.worker) $('#room').click(); },
+  snapshot() {
+    if (!source && screen.dataset.input === 'live') freeze();
+    if (!source) return;
+    if (room?.worker) $('#room').click();
+    const canvas = document.createElement('canvas');
+    capture(canvas.getContext('2d'), Math.min(2200, Math.max(1200, source.width, source.height)));
+    return canvas;
+  },
+});
 
 function layout() {
   const { width: w, height: h } = scene.getBoundingClientRect();
@@ -57,8 +78,8 @@ function paint() {
     still.drawImage(source, view.x, view.y, view.w, view.h);
   }
   resizeCanvas(marks, viewport);
-  if (room) drawScene(marks, { boxes: room.selection, palms: [] }, view, safe);
-  else if (result) drawScene(marks, result, view, safe);
+  const frame = room ? { boxes: room.selection, palms: [] } : result;
+  if (frame) drawScene(marks, assistant.filter(frame), view, safe);
 }
 
 function render() {
@@ -129,6 +150,7 @@ async function analyze() {
     if (id === generation) {
       if (!source) next.boxes = stabilize(next.boxes, result?.boxes);
       result = next;
+      assistant.onFrame(next.palms);
       render();
     }
   } catch (error) {
@@ -166,6 +188,7 @@ async function load() {
 }
 
 function clearInput() {
+  assistant.reset();
   closeRoom();
   generation++;
   inputId++;
@@ -284,6 +307,7 @@ function roomPixels(image) {
 function finishRoom({ boxes = [], failures = 2 }) {
   room.worker?.terminate();
   room.worker = null;
+  room.boxes = boxes;
   if (!failures) roomLoaded = true;
   room.status = failures === 2 ? 'Анализ не запустился. Проверь интернет и попробуй ещё раз.' :
     failures ? 'Сработала только одна модель. Результат может быть неполным.' :
@@ -296,6 +320,7 @@ function finishRoom({ boxes = [], failures = 2 }) {
     button.textContent = name + (matches[0].score < .5 ? '?' : '');
     button.setAttribute('aria-pressed', 'false');
     button.onclick = () => {
+      assistant.stopSearch();
       results.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false');
       button.setAttribute('aria-pressed', 'true');
       room.selection = matches;
@@ -304,10 +329,12 @@ function finishRoom({ boxes = [], failures = 2 }) {
     results.append(button);
   }
   render();
-  results.firstElementChild?.click();
+  if ($('#search-status').hidden) results.firstElementChild?.click();
+  else { assistant.update(); paint(); }
 }
 
 $('#room').onclick = () => {
+  assistant.stopSearch();
   if (room) {
     closeRoom();
     render();
@@ -356,6 +383,7 @@ $('#retry').onclick = load;
 for (const key of Object.keys(layers)) {
   const toggle = $(`#${key}`);
   toggle.onclick = () => {
+    if (key === 'objects') assistant.stopSearch();
     layers[key] = !layers[key];
     toggle.setAttribute('aria-pressed', String(layers[key]));
     generation++;
@@ -411,6 +439,7 @@ window.addEventListener('resize', () => {
   paint();
 });
 function suspend() {
+  assistant.suspend();
   clearTimeout(timer);
   if (['live', 'loading'].includes(screen.dataset.input)) demo('Камера остановлена.');
 }

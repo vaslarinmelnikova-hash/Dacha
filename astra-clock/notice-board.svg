@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900">
+  <rect width="1200" height="900" fill="#203552"/>
+  <rect x="38" y="38" width="1124" height="824" rx="24" fill="#fffffa"/>
+  <path fill="#34757a" d="M38 100H1162V135H38z"/>
+  <g fill="#14253a" font-family="Arial, sans-serif" text-anchor="middle">
+    <text x="600" y="305" font-size="88" font-weight="bold">Welcome!</text>
+    <text x="600" y="475" font-size="60">The museum opens at 10 am.</text>
+    <text x="600" y="570" font-size="60">Admission is free for children.</text>
+    <text x="600" y="725" font-size="60">Enjoy your visit!</text>
+  </g>
+</svg>
