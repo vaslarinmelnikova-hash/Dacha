@@ -1,3 +1,4 @@
+import CoreGraphics
 import CoreML
 import Foundation
 import Vision

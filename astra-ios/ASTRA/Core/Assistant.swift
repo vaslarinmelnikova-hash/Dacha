@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 enum Command: Equatable {
     case describe, room, read, translate, clock, stop, camera, repeatAnswer

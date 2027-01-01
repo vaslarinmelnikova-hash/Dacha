@@ -1,4 +1,5 @@
 // macOS smoke test for the actual compiled models. See Models/README.md.
+import CoreGraphics
 import Foundation
 import ImageIO
 
