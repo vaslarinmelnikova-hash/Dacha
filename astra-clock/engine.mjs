@@ -1,3 +1,6 @@
+// A blob worker inherits the page's same-origin connection policy.
+import VisionWorker from './vision.worker.mjs?worker&inline';
+
 // A single in-flight image bounds memory use and avoids building up a queue
 // of stale frames when inference is slower than the camera.
 export function createEngine() {
@@ -9,10 +12,10 @@ export function createEngine() {
     pending = null;
   }
 
-  async function start() {
+  async function startWorker() {
     if (typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function') {
       try {
-        worker = new Worker(new URL('./vision.worker.mjs', import.meta.url), { type: 'module' });
+        worker = new VisionWorker();
         worker.onmessage = ({ data }) => {
           if (data.error) pending?.reject(new Error(data.error));
           else pending?.resolve(data);
@@ -20,32 +23,48 @@ export function createEngine() {
         };
         worker.onerror = disposeWorker;
         await new Promise((resolve, reject) => { pending = { resolve, reject }; });
-        return;
+        return true;
       } catch {
         disposeWorker();
       }
     }
-    // Older Safari releases may lack WebGL in workers.
+    return false;
+  }
+
+  async function startLocal() {
     if (closed) return;
     const { createDetectors } = await import('./detectors.mjs');
     local = await createDetectors();
     if (closed) local.close();
   }
 
+  async function runWorker(canvas, timestamp, layers) {
+    const frame = await createImageBitmap(canvas);
+    if (closed) {
+      frame.close();
+      return;
+    }
+    return new Promise((resolve, reject) => {
+      pending = { resolve, reject };
+      worker.postMessage({ frame, timestamp, layers }, [frame]);
+    });
+  }
+
   return {
-    start,
+    async start() {
+      if (!await startWorker()) await startLocal();
+    },
     async detect(canvas, layers) {
       const timestamp = performance.now();
-      if (local) return local.detect(canvas, timestamp, layers);
-      const frame = await createImageBitmap(canvas);
-      if (closed) {
-        frame.close();
-        return;
+      if (worker) {
+        try {
+          return await runWorker(canvas, timestamp, layers);
+        } catch {
+          disposeWorker();
+        }
       }
-      return new Promise((resolve, reject) => {
-        pending = { resolve, reject };
-        worker.postMessage({ frame, timestamp, layers }, [frame]);
-      });
+      if (!local) await startLocal();
+      if (!closed) return local.detect(canvas, timestamp, layers);
     },
     close() {
       closed = true;

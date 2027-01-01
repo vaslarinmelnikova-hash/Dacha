@@ -5,7 +5,7 @@ import objects from './efficientdet_lite0.tflite?url';
 import hands from './hand_landmarker.task?url';
 
 // Use absolute, same-origin URLs even when running from a bundled worker.
-const asset = path => new URL(path, location.href).href;
+const asset = path => new URL(path, location.origin).href;
 const files = { wasmLoaderPath: '', wasmBinaryPath: asset(binary) };
 
 export async function createDetectors() {
@@ -16,7 +16,7 @@ export async function createDetectors() {
   const detector = await ObjectDetector.createFromOptions(files, {
     baseOptions: { modelAssetPath: asset(objects) },
     runningMode: 'VIDEO',
-    scoreThreshold: .42,
+    scoreThreshold: .55,
     maxResults: 6,
   });
   let tracker;
@@ -24,15 +24,22 @@ export async function createDetectors() {
     globalThis.ModuleFactory = factory;
     tracker = await HandLandmarker.createFromOptions(files, {
       baseOptions: { modelAssetPath: asset(hands) },
-      runningMode: 'VIDEO',
+      runningMode: 'IMAGE',
       numHands: 2,
     });
   } catch (error) {
     detector.close();
     throw error;
   }
+  let tracking = false;
   return {
-    detect(frame, timestamp, layers) {
+    async detect(frame, timestamp, layers) {
+      // A video tracker uses the previous frame as a prior. Never carry
+      // landmarks over to an unrelated still.
+      if (tracking !== layers.live) {
+        await tracker.setOptions({ runningMode: layers.live ? 'VIDEO' : 'IMAGE' });
+        tracking = layers.live;
+      }
       const boxes = layers.objects ? detector.detectForVideo(frame, timestamp).detections.map(
         ({ boundingBox: box, categories: [category] }) => ({
           name: category.categoryName,
@@ -43,7 +50,9 @@ export async function createDetectors() {
           h: box.height / frame.height,
         })
       ) : [];
-      const palms = layers.hands ? tracker.detectForVideo(frame, timestamp).landmarks : [];
+      const palms = !layers.hands ? [] : tracking
+        ? tracker.detectForVideo(frame, timestamp).landmarks
+        : tracker.detect(frame).landmarks;
       return { boxes, palms };
     },
     close() {
