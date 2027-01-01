@@ -6,7 +6,7 @@ import ImageIO
 struct CheckModels {
     static func main() throws {
         let detector = ObjectDetector()
-        let frame = CGRect(x: 0, y: 0, width: 1, height: 1)
+        let frame = CGRect(x: 0, y: 0, width: 1, height: 1).insetBy(dx: -1e-9, dy: -1e-9)
 
         func check(_ sample: String, room: Bool, expected: Set<String>) throws {
             let url = URL(fileURLWithPath: "../astra-clock/\(sample).jpg")
