@@ -4,6 +4,7 @@ import { drawScene, fit, stabilize } from './overlay.mjs';
 import coffee from './coffee.jpg';
 import workspace from './workspace.jpg';
 import cafe from './cafe.jpg';
+import livingRoom from './living-room.jpg';
 
 const $ = selector => document.querySelector(selector);
 const screen = $('#vision');
@@ -12,23 +13,26 @@ const video = $('#scene video');
 const still = $('#still').getContext('2d');
 const marks = $('#marks').getContext('2d');
 const sample = document.createElement('canvas').getContext('2d');
-const examples = [coffee, workspace, cafe];
+const examples = [coffee, workspace, cafe, livingRoom];
 const layers = { objects: true, hands: true };
 let example = innerWidth > innerHeight ? 1 : 0;
 let facing = 'environment';
 let engine, ready = false, busy = false, failed = false;
 let source, result, notice = '', generation = 0, inputId = 0, timer;
+let room, roomLoaded = false;
 
 function layout() {
   const { width: w, height: h } = scene.getBoundingClientRect();
   const viewport = { x: 0, y: 0, w, h };
   const top = screen.classList.contains('focus') ? 12 : $('#vision header').getBoundingClientRect().bottom + 16;
-  const bottom = $('#vision-controls').getBoundingClientRect().top - 12;
-  const safe = { x: 12, y: top, w: w - 24, h: Math.max(48, bottom - top) };
+  const controls = $('#vision-controls').getBoundingClientRect();
+  const side = w > h && h <= 580;
+  const bottom = (side ? h : controls.top) - 12;
+  const safe = { x: 12, y: top, w: (side ? controls.left : w) - 24, h: Math.max(48, bottom - top) };
   let view = viewport;
   if (source) {
     const ratio = source.width / source.height;
-    const full = screen.dataset.input === 'demo' && Math.abs(Math.log(ratio / (w / h))) < .55;
+    const full = !room && screen.dataset.input === 'demo' && Math.abs(Math.log(ratio / (w / h))) < .55;
     view = fit(source.width, source.height, full ? viewport : safe, full);
   }
   return { viewport, safe, view };
@@ -53,14 +57,16 @@ function paint() {
     still.drawImage(source, view.x, view.y, view.w, view.h);
   }
   resizeCanvas(marks, viewport);
-  if (result) drawScene(marks, result, view, safe);
+  if (room) drawScene(marks, { boxes: room.selection, palms: [] }, view, safe);
+  else if (result) drawScene(marks, result, view, safe);
 }
 
 function render() {
   const live = screen.dataset.input === 'live';
   const loading = screen.dataset.input === 'loading';
   const count = result ? result.boxes.length + result.palms.length : 0;
-  const summary = result ? `Предметы: ${result.boxes.length}. Руки: ${result.palms.length}.` : '';
+  const summary = room ? room.names.join(', ') :
+    result ? `Предметы: ${result.boxes.length}. Руки: ${result.palms.length}.` : '';
   if ($('#detected').textContent !== summary) $('#detected').textContent = summary;
   $('#objects span').textContent = result && layers.objects ? result.boxes.length : '–';
   $('#hands span').textContent = result && layers.hands ? result.palms.length : '–';
@@ -69,10 +75,16 @@ function render() {
   $('#start').disabled = loading;
   $('#start span').textContent = live ? 'Стоп-кадр' : loading ? 'Подключение…' : 'Открыть камеру';
   $('#start use').setAttribute('href', live ? '#i-pause' : '#i-camera');
-  $('#retry').hidden = !failed;
-  scene.classList.toggle('busy', !result && !failed && (layers.objects || layers.hands));
+  $('#retry').hidden = !failed || !!room;
+  $('.layers').hidden = !!room;
+  $('#room').disabled = !source && !live;
+  $('#room span').textContent = room ? (room.worker ? 'Отменить анализ' : 'Закрыть анализ') : 'Анализ комнаты';
+  $('#room small').hidden = !!room || roomLoaded;
+  $('#room-results').hidden = !room?.names.length;
+  scene.classList.toggle('busy', room ? !!room.worker : !result && !failed && (layers.objects || layers.hands));
   let text = notice;
-  if (failed) text = 'Не удалось запустить распознавание. Проверь интернет и поддержку WebGL.';
+  if (room) text = room.status;
+  else if (failed) text = 'Не удалось запустить распознавание. Проверь интернет и поддержку WebGL.';
   else if (!text && !layers.hands && !layers.objects) text = 'Включи слой «Предметы» или «Руки»';
   else if (!text && !ready) text = 'Загружаю модели зрения…';
   else if (!text && result && !count) text = live ? 'Ищу в кадре…' : 'В выбранных слоях ничего не найдено';
@@ -100,7 +112,7 @@ function capture(ctx, limit) {
 
 function schedule(delay = 0) {
   clearTimeout(timer);
-  if (screen.hidden || document.hidden || busy || !ready || failed) return;
+  if (screen.hidden || document.hidden || busy || !ready || failed || room) return;
   if (!source && screen.dataset.input !== 'live') return;
   if (!layers.objects && !layers.hands) return;
   timer = setTimeout(analyze, delay);
@@ -154,6 +166,7 @@ async function load() {
 }
 
 function clearInput() {
+  closeRoom();
   generation++;
   inputId++;
   clearTimeout(timer);
@@ -190,6 +203,7 @@ async function openImage(url, isDemo, message = '') {
     if (id === inputId) showImage(image, isDemo ? 'demo' : 'photo', message);
   } catch {
     if (id !== inputId) return;
+    closeRoom();
     notice = 'Не удалось открыть снимок. Попробуй JPEG или PNG.';
     render();
   } finally {
@@ -200,6 +214,7 @@ async function openImage(url, isDemo, message = '') {
 function demo(message) {
   clearInput();
   screen.dataset.input = 'demo';
+  render();
   openImage(examples[example], true, message);
 }
 
@@ -237,13 +252,91 @@ async function openCamera() {
   }
 }
 
-$('#start').onclick = () => {
-  if (screen.dataset.input !== 'live') return openCamera();
+function freeze() {
   if (video.readyState < 2) return;
   const snapshot = document.createElement('canvas');
   capture(snapshot.getContext('2d'), 1440);
   showImage(snapshot, 'frozen');
+}
+
+function closeRoom() {
+  room?.worker?.terminate();
+  room = null;
+  $('#room-results').replaceChildren();
+}
+
+function roomPixels(image) {
+  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  function resize(size, w = size, h = size) {
+    ctx.canvas.width = ctx.canvas.height = size;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.fillStyle = '#cdcdcd';
+    ctx.fillRect(0, 0, size, size);
+    ctx.drawImage(image, Math.floor((size - w) / 2), Math.floor((size - h) / 2), w, h);
+    return ctx.getImageData(0, 0, size, size);
+  }
+  const scale = 256 / Math.max(image.width, image.height);
+  const w = Math.max(1, Math.round(image.width * scale)), h = Math.max(1, Math.round(image.height * scale));
+  const crop = { x: Math.floor((640 - w) / 2) / 640, y: Math.floor((640 - h) / 2) / 640, w: w / 640, h: h / 640 };
+  return { room: resize(512), detail: resize(640), inset: resize(640, w, h), crop };
+}
+
+function finishRoom({ boxes = [], failures = 2 }) {
+  room.worker?.terminate();
+  room.worker = null;
+  if (!failures) roomLoaded = true;
+  room.status = failures === 2 ? 'Анализ не запустился. Проверь интернет и попробуй ещё раз.' :
+    failures ? 'Сработала только одна модель. Результат может быть неполным.' :
+    boxes.length ? '' : 'Не удалось разобрать интерьер. Попробуй снять комнату целиком.';
+  const results = $('#room-results');
+  room.names = [...new Set(boxes.map(box => box.name))];
+  for (const name of room.names) {
+    const matches = boxes.filter(box => box.name === name);
+    const button = document.createElement('button');
+    button.textContent = name + (matches[0].score < .5 ? '?' : '');
+    button.setAttribute('aria-pressed', 'false');
+    button.onclick = () => {
+      results.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false');
+      button.setAttribute('aria-pressed', 'true');
+      room.selection = matches;
+      paint();
+    };
+    results.append(button);
+  }
+  render();
+  results.firstElementChild?.click();
+}
+
+$('#room').onclick = () => {
+  if (room) {
+    closeRoom();
+    render();
+    if (!result) schedule();
+    return;
+  }
+  if (!source) freeze();
+  if (!source) return;
+  generation++;
+  clearTimeout(timer);
+  room = { names: [], selection: [], status: roomLoaded ? 'Разбираю интерьер…' : 'Загружаю модели и разбираю интерьер…' };
+  try {
+    const worker = new Worker(new URL('./room.worker.mjs', import.meta.url), { type: 'module' });
+    room.worker = worker;
+    worker.onmessage = ({ data }) => {
+      if (room?.worker !== worker) return;
+      if (!data.status) return finishRoom(data);
+      room.status = data.status;
+      render();
+    };
+    worker.onerror = () => { if (room?.worker === worker) finishRoom({}); };
+    const pixels = roomPixels(source);
+    worker.postMessage(pixels, [pixels.room.data.buffer, pixels.detail.data.buffer, pixels.inset.data.buffer]);
+    render();
+  } catch {
+    finishRoom({});
+  }
 };
+$('#start').onclick = () => screen.dataset.input === 'live' ? freeze() : openCamera();
 $('#flip').onclick = () => {
   facing = facing === 'environment' ? 'user' : 'environment';
   openCamera();
