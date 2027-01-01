@@ -72,6 +72,7 @@ private nonisolated final class CameraStream: NSObject, AVCaptureVideoDataOutput
     // Configuration, capture callbacks and teardown share one serial queue.
     func start(front: Bool, queue: DispatchQueue) {
         let session = AVCaptureSession()
+        session.automaticallyConfiguresApplicationAudioSession = false
         let output = AVCaptureVideoDataOutput()
         let unavailable = "Камера недоступна. Попробуйте открыть её снова."
         guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video,
