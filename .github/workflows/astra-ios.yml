@@ -1,0 +1,31 @@
+name: ASTRA iOS
+
+on:
+  pull_request:
+    paths:
+      - 'astra-ios/**'
+      - 'astra-clock/workspace.jpg'
+      - 'astra-clock/living-room.jpg'
+      - 'astra-clock/public/room-LICENSE.txt'
+      - '.github/workflows/astra-ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test Swift and Core ML, build simulator and iPhone apps
+        run: bash astra-ios/Tools/build.sh
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ASTRA-iPhone-unsigned
+          path: astra-ios/DerivedData/ASTRA-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
