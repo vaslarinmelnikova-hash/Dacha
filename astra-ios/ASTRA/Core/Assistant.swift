@@ -3,6 +3,11 @@ import Foundation
 import CoreGraphics
 #endif
 
+func isRussian(_ text: String) -> Bool {
+    text.filter { ("а"..."я").contains($0.lowercased()) || $0.lowercased() == "ё" }.count * 2
+        > text.filter(\.isLetter).count
+}
+
 enum Command: Equatable {
     case describe, room, read, translate, clock, stop, camera, repeatAnswer
     case search(String)
@@ -26,7 +31,7 @@ enum Command: Equatable {
         }
     }
 
-    private static func normalized(_ text: String) -> String {
+    static func normalized(_ text: String) -> String {
         text.lowercased().replacingOccurrences(of: "ё", with: "е")
             .split { !$0.isLetter && !$0.isNumber }.joined(separator: " ")
     }
@@ -65,6 +70,13 @@ struct Detection {
     func matches(_ key: String) -> Bool {
         key.isEmpty || Command.objectKey(name) == key
     }
+
+    static func summary(_ objects: [Detection]) -> String {
+        var names = Set<String>()
+        let text = objects.filter { names.insert($0.name).inserted }
+            .prefix(5).map(\.description).joined(separator: ". ")
+        return text.isEmpty ? "Не вижу знакомых предметов" : text
+    }
 }
 
 enum GesturePose: String {
@@ -81,7 +93,7 @@ enum GesturePose: String {
     }
 
     // Each finger contains MCP, PIP and tip, measured in image pixels.
-    static func classify(wrist: CGPoint, fingers: [[CGPoint]]) -> GesturePose? {
+    static func extendedFingers(wrist: CGPoint, fingers: [[CGPoint]]) -> [Bool]? {
         guard fingers.count == 4 else { return nil }
         func distance(_ p: CGPoint, _ q: CGPoint) -> CGFloat { hypot(p.x - q.x, p.y - q.y) }
         var flags = [Bool]()
@@ -95,6 +107,15 @@ enum GesturePose: String {
             else if reach < 0.12 { flags.append(false) }
             else { return nil }
         }
+        return flags
+    }
+
+    static func classify(wrist: CGPoint, fingers: [[CGPoint]]) -> GesturePose? {
+        guard let flags = extendedFingers(wrist: wrist, fingers: fingers) else { return nil }
+        return classify(flags)
+    }
+
+    static func classify(_ flags: [Bool]) -> GesturePose? {
         switch flags {
         case [true, true, true, true]: return .palm
         case [true, true, false, false]: return .victory

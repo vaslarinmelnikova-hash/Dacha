@@ -56,8 +56,17 @@ struct ScannerScreen: View {
     @State private var pendingAction: (() -> Void)?
     @State private var photo: PhotosPickerItem?
     @State private var started = false
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
+        if let glass = model.glass {
+            GlassPreview(session: glass, image: model.image)
+        } else {
+            mobile
+        }
+    }
+
+    private var mobile: some View {
         GeometryReader { proxy in
             let compact = proxy.size.height < 710
             VStack(spacing: compact ? 10 : 16) {
@@ -108,12 +117,12 @@ struct ScannerScreen: View {
         }
         .sheet(item: $panel, onDismiss: {
             model.awaitingCommand = false
-            pendingAction?()
+            if phase == .active { pendingAction?() }
             pendingAction = nil
         }) { current in
             switch current {
             case .assistant: AssistantPanel(model: model, voice: voice, pendingAction: $pendingAction)
-            case .sources: SourcesPanel(model: model)
+            case .sources: SourcesPanel(model: model, pendingAction: $pendingAction)
             }
         }
         .fullScreenCover(item: $model.document) { document in

@@ -36,9 +36,9 @@
     <key>NSCameraUsageDescription</key>
     <string>ASTRA использует кадры камеры для поиска предметов, распознавания жестов, чтения текста и часов.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>После нажатия на микрофон ASTRA слушает одну голосовую команду.</string>
+    <string>ASTRA слушает одну команду по нажатию или ждёт обращения «Астра» при открытом режиме Glass.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
-    <string>ASTRA преобразует команду в текст. Если локальное распознавание недоступно, звук может обрабатываться Apple.</string>
+    <string>ASTRA преобразует речь в текст. При отсутствии локального распознавания звук может обрабатываться Apple. В Glass для этого нужно отдельно разрешить сеть.</string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>ASTRA получает снимки с указанной вами Wi-Fi-камеры очков.</string>
     <key>NSAppTransportSecurity</key>

@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		10F7F1409FB7EE1B0CA99E3D /* Dial.swift in Sources */ = {isa = PBXBuildFile; fileRef = F34EE01D5C46071B5F916A07 /* Dial.swift */; };
 		1D1AE0EEAB477F4E9AB8DA27 /* living-room.jpg in Resources */ = {isa = PBXBuildFile; fileRef = C60F54C535C5BE7DC63CDB3F /* living-room.jpg */; };
+		3ECE7AEE5C9887BAC506E7F8 /* GlassSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAB1B254AD9BBFB14E984070 /* GlassSession.swift */; };
 		430F70D85A9A2934C1E1E748 /* LWDetrTiny.mlpackage in Sources */ = {isa = PBXBuildFile; fileRef = CC3FE549E971AB6D9037A1FE /* LWDetrTiny.mlpackage */; };
 		54504225E3018F12F47781A8 /* AstraApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 208D17BDC958207DB5FC5C8D /* AstraApp.swift */; };
 		54928A85370B03165E56A2B5 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EF45A9334816BCBC7CBB1CE8 /* Foundation.framework */; };
@@ -23,9 +24,11 @@
 		CEF493A23EBE2AC4EECAD8A0 /* room-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 5D8FDBC4BFB371AF74C32FAB /* room-LICENSE.txt */; };
 		D1FF67A86FF9FF202BF93D27 /* Analysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3F27FABE0878261791C4664 /* Analysis.swift */; };
 		D5DCF9D7D5A5D48DF789B2C2 /* Voice.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE9A97B381BE6A4CB959563D /* Voice.swift */; };
+		DF53F7A29E86874BAF0C66B9 /* Glass.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF19B37174DF73A36007E467 /* Glass.swift */; };
 		E91FA4AC047E94176A94499C /* EfficientViT.mlpackage in Sources */ = {isa = PBXBuildFile; fileRef = B7C9695F79FA7ECB44684574 /* EfficientViT.mlpackage */; };
 		EBEC54DEDADC32DC547F19CA /* CameraAddress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2609224FF4E68304A088C588 /* CameraAddress.swift */; };
 		F412E7380A67A9501A3DD68E /* ObjectDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2451C7A41584CE4ABAD068CA /* ObjectDetector.swift */; };
+		FB7730E502CD7BFBA8C921D7 /* TextReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E5B5C2178DB59AB23F6633 /* TextReader.swift */; };
 		FCE872746936EEE3C87A6D4F /* Glasses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B487826FF5050A4CE1A3AD4 /* Glasses.swift */; };
 /* End PBXBuildFile section */
 
@@ -43,10 +46,13 @@
 		8332A5A25B3D1FD49A17B741 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A3F27FABE0878261791C4664 /* Analysis.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Analysis.swift; sourceTree = "<group>"; };
 		A5F99886D11D6EE5DD4A38F4 /* Camera.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Camera.swift; sourceTree = "<group>"; };
+		AAB1B254AD9BBFB14E984070 /* GlassSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GlassSession.swift; sourceTree = "<group>"; };
 		B3CA06949DF010C02DFC8F4F /* Panels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Panels.swift; sourceTree = "<group>"; };
 		B7C9695F79FA7ECB44684574 /* EfficientViT.mlpackage */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.mlpackage; path = EfficientViT.mlpackage; sourceTree = "<group>"; };
 		C60F54C535C5BE7DC63CDB3F /* living-room.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "living-room.jpg"; sourceTree = "<group>"; };
 		CC3FE549E971AB6D9037A1FE /* LWDetrTiny.mlpackage */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.mlpackage; path = LWDetrTiny.mlpackage; sourceTree = "<group>"; };
+		CF19B37174DF73A36007E467 /* Glass.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Glass.swift; sourceTree = "<group>"; };
+		D4E5B5C2178DB59AB23F6633 /* TextReader.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TextReader.swift; sourceTree = "<group>"; };
 		DE9A97B381BE6A4CB959563D /* Voice.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Voice.swift; sourceTree = "<group>"; };
 		E4D483E1D0FCE2AF24AF64AF /* DocumentScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DocumentScreen.swift; sourceTree = "<group>"; };
 		EF45A9334816BCBC7CBB1CE8 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
@@ -119,6 +125,8 @@
 				DE9A97B381BE6A4CB959563D /* Voice.swift */,
 				5B50C46E9AD98AF2A4DF7D01 /* Info.plist */,
 				8332A5A25B3D1FD49A17B741 /* Assets.xcassets */,
+				AAB1B254AD9BBFB14E984070 /* GlassSession.swift */,
+				D4E5B5C2178DB59AB23F6633 /* TextReader.swift */,
 			);
 			name = ASTRA;
 			path = ASTRA;
@@ -149,6 +157,7 @@
 				6F42502AC29C94AC04C4270B /* Assistant.swift */,
 				2609224FF4E68304A088C588 /* CameraAddress.swift */,
 				F34EE01D5C46071B5F916A07 /* Dial.swift */,
+				CF19B37174DF73A36007E467 /* Glass.swift */,
 			);
 			name = Core;
 			path = Core;
@@ -237,6 +246,9 @@
 				10F7F1409FB7EE1B0CA99E3D /* Dial.swift in Sources */,
 				E91FA4AC047E94176A94499C /* EfficientViT.mlpackage in Sources */,
 				430F70D85A9A2934C1E1E748 /* LWDetrTiny.mlpackage in Sources */,
+				DF53F7A29E86874BAF0C66B9 /* Glass.swift in Sources */,
+				3ECE7AEE5C9887BAC506E7F8 /* GlassSession.swift in Sources */,
+				FB7730E502CD7BFBA8C921D7 /* TextReader.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

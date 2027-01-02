@@ -82,8 +82,11 @@ struct AssistantPanel: View {
 
 struct SourcesPanel: View {
     @ObservedObject var model: ScannerModel
+    @Binding var pendingAction: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @State private var address = "http://192.168.4.1/capture"
+    @State private var allowServer = false
+    @State private var external = false
 
     var body: some View {
         NavigationStack {
@@ -91,6 +94,37 @@ struct SourcesPanel: View {
                 Section("iPhone") {
                     Button("Основная камера", systemImage: "camera") { start(.phone(front: false)) }
                     Button("Фронтальная камера", systemImage: "camera.rotate") { start(.phone(front: true)) }
+                }
+                Section {
+                    Text("Только изображение и голос. Покажите пальцем и скажите «Астра, переведи и прочитай вывеску».")
+                        .font(.subheadline)
+                    Picker("Камера", selection: $external) {
+                        Text("iPhone").tag(false)
+                        Text("Очки по Wi-Fi").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    if external {
+                        TextField("Адрес JPEG", text: $address)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                        Text("Укажите локальный IPv4-адрес JPEG. HTTP не шифруется — используйте только доверенную сеть.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Toggle("Разрешить распознавание речи через серверы Apple", isOn: $allowServer)
+                        .font(.subheadline)
+                    Text("В Glass экран не гаснет, микрофон ждёт обращения «Астра». По умолчанию речь распознаётся только на устройстве. Если разрешить сеть, при отсутствии локального распознавания Apple может получать звук ещё до слова «Астра».")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    Button("Запустить Glass", systemImage: "eyeglasses") {
+                        let input: Input = external ? .glasses : .phone(front: false)
+                        let url = external ? address : nil
+                        let server = allowServer
+                        pendingAction = { model.stream(input, url: url, handsFree: true, allowServer: server) }
+                        dismiss()
+                    }
+                    .disabled(external && CameraAddress.url(from: address) == nil)
+                } header: {
+                    Text("ASTRA Glass · без кнопок")
+                } footer: {
+                    Text("Ладонь — описание, V — чтение, кулак — стоп. Для выхода скажите «Астра, выход», держите кулак 3 секунды или сверните приложение.")
                 }
                 Section("Примеры без камеры") {
                     ForEach(Sample.allCases, id: \.self) { sample in
@@ -100,16 +134,6 @@ struct SourcesPanel: View {
                         }
                     }
                 }
-                Section {
-                    TextField("Адрес JPEG", text: $address)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-                    Button("Подключить по Wi-Fi", systemImage: "eyeglasses") { start(.glasses) }
-                        .disabled(CameraAddress.url(from: address) == nil)
-                } header: {
-                    Text("ASTRA Glass · эксперимент")
-                } footer: {
-                    Text("Подключитесь к той же Wi-Fi сети, что и камера. Укажите локальный IPv4-адрес отдельного JPEG-кадра. HTTP не шифруется — используйте только доверенную сеть. Звук идёт через iPhone или гарнитуру.")
-                }
             }
             .navigationTitle("Источник").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Готово") { dismiss() } }
@@ -118,6 +142,6 @@ struct SourcesPanel: View {
 
     private func start(_ source: Input) {
         dismiss()
-        model.stream(source, url: source == .glasses ? address : nil)
+        model.stream(source)
     }
 }
