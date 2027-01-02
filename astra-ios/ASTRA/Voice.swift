@@ -5,6 +5,11 @@ import UIKit
 
 @MainActor
 final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
+    enum ListeningMode: Equatable {
+        case single
+        case glass(allowServer: Bool)
+    }
+
     @Published private(set) var listening = false
     @Published private(set) var speaking = false
     @Published private(set) var error: String?
@@ -19,6 +24,9 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     private var deadline: Task<Void, Never>?
     private var pause: Task<Void, Never>?
     private var onCommand: ((String) -> Void)?
+    private var onSpoken: (() -> Void)?
+    private var mode = ListeningMode.single
+    var onSessionFailure: ((String) -> Void)?
     private var phrase = ""
     private var generation = 0
     private var active = false
@@ -29,8 +37,9 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         synthesizer.delegate = self
     }
 
-    func listen(onCommand: @escaping (String) -> Void) {
+    func listen(mode: ListeningMode = .single, onCommand: @escaping (String) -> Void) {
         stop()
+        self.mode = mode
         self.onCommand = onCommand
         listening = true
         observeInterruptions()
@@ -65,6 +74,10 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             fail("Распознавание русской речи недоступно. Проверьте подключение к интернету.")
             return
         }
+        if mode == .glass(allowServer: false) && !recognizer.supportsOnDeviceRecognition {
+            fail("Русская речь недоступна локально. В настройках Glass можно разрешить распознавание Apple по сети.")
+            return
+        }
         do {
             // Allow the system-selected Bluetooth headset's hands-free input.
             try session.setCategory(.playAndRecord, mode: .default, options: [.allowBluetooth])
@@ -78,19 +91,25 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
                 return
             }
             let request = SFSpeechAudioBufferRecognitionRequest()
-            request.taskHint = .confirmation
+            request.taskHint = mode == .single ? .confirmation : .dictation
+            request.contextualStrings = ["Астра", "прочитай вывеску", "переведи вывеску"]
             request.shouldReportPartialResults = true
-            request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+            request.requiresOnDeviceRecognition = mode == .glass(allowServer: false) || recognizer.supportsOnDeviceRecognition
             self.request = request
             Self.installTap(on: input, request: request)
             self.engine = engine
             recognition = recognizer.recognitionTask(with: request) { [weak self] result, error in
                 let text = result?.bestTranscription.formattedString ?? ""
                 let final = result?.isFinal == true
-                let failed = error != nil
+                let failure = error as NSError?
                 Task { @MainActor [weak self] in
                     guard let self, self.generation == id else { return }
-                    if failed && !final {
+                    if let failure, !final {
+                        // Speech can end a silent request before our own timer.
+                        if self.mode != .single && failure.domain == "kAFAssistantErrorDomain" && failure.code == 1110 {
+                            self.finishCommand()
+                            return
+                        }
                         self.fail("Не удалось распознать речь. Попробуйте ещё раз.")
                         return
                     }
@@ -99,7 +118,7 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             }
             engine.prepare()
             try engine.start()
-            deadline = finishAfter(.seconds(12))
+            deadline = finishAfter(.seconds(mode == .single ? 12 : 45))
         } catch {
             fail("Не удалось включить микрофон. Проверьте, не занят ли он другим приложением.")
         }
@@ -119,7 +138,7 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         if !text.isEmpty, text != phrase {
             phrase = text
             pause?.cancel()
-            pause = finishAfter(.milliseconds(1500))
+            pause = finishAfter(.milliseconds(mode == .single ? 1500 : 1050))
         }
         if final { finishCommand() }
     }
@@ -133,7 +152,7 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     }
 
     private func finishCommand() {
-        guard !phrase.isEmpty else {
+        guard !phrase.isEmpty || mode != .single else {
             fail("Не расслышала. Повторите команду.")
             return
         }
@@ -143,7 +162,7 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         handler?(text)
     }
 
-    func speak(_ text: String, language: String = "ru-RU") {
+    func speak(_ text: String, language: String = "ru-RU", onFinish: (() -> Void)? = nil) {
         stop()
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
@@ -160,6 +179,7 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             let utterance = AVSpeechUtterance(string: text)
             utterance.voice = voice
             self.utterance = utterance
+            onSpoken = onFinish
             speaking = true
             synthesizer.speak(utterance)
         } catch {
@@ -181,8 +201,10 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
 
     private nonisolated func playbackEnded(_ utterance: AVSpeechUtterance) {
         Task { @MainActor [weak self] in
-            guard self?.utterance === utterance else { return }
-            self?.stop()
+            guard let self, self.utterance === utterance else { return }
+            let handler = self.onSpoken
+            self.stop()
+            handler?()
         }
     }
 
@@ -201,18 +223,24 @@ final class Voice: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         interruptions = interrupted
             .merge(with: disconnected, center.publisher(for: UIApplication.didEnterBackgroundNotification))
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.stop() }
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.stop()
+                self.onSessionFailure?("Звук прерван. Запустите Glass снова.")
+            }
     }
 
     private func fail(_ message: String) {
         stop()
         error = message
+        onSessionFailure?(message)
     }
 
     func stop() {
         generation &+= 1
         interruptions = nil
         onCommand = nil
+        onSpoken = nil
         deadline?.cancel()
         deadline = nil
         pause?.cancel()

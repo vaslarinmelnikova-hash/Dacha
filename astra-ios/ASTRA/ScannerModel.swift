@@ -51,6 +51,7 @@ final class ScannerModel: ObservableObject {
     @Published private(set) var message = ""
     @Published private(set) var working = false
     @Published private(set) var pose: GesturePose?
+    @Published private(set) var glass: GlassSession?
     @Published var document: Document?
     @Published var gestures = false {
         didSet { pose = nil; gate = GestureGate() }
@@ -117,26 +118,42 @@ final class ScannerModel: ObservableObject {
         }
     }
 
-    func stream(_ input: Input, url: String? = nil) {
+    func stream(_ input: Input, url: String? = nil, handsFree: Bool = false, allowServer: Bool = false) {
         guard input.live else { return }
         reset(input)
+        if handsFree {
+            mode = .vision
+            glass = GlassSession(voice: voice, analysis: analysis, allowServer: allowServer) { [weak self] error in
+                self?.leaveGlass(error)
+            }
+        }
         if let url { address = url }
         let token = generation
         let receive: (CGImage) -> Void = { [weak self] frame in
             guard let self, self.generation == token else { return }
             self.image = frame
-            self.analyzeLiveFrame()
+            if let glass = self.glass { glass.receive(frame) }
+            else { self.analyzeLiveFrame() }
         }
         let failed: (String) -> Void = { [weak self] error in
             guard let self, self.generation == token else { return }
-            self.reset(.frozen)
-            self.message = error
+            if self.glass != nil { self.leaveGlass(error) }
+            else {
+                self.reset(.frozen)
+                self.message = error
+            }
         }
         if case .phone(let front) = input {
             camera.start(front: front, onFrame: receive, onError: failed)
         } else {
             glasses.start(address: address, onFrame: receive, onError: failed)
         }
+    }
+
+    private func leaveGlass(_ error: String? = nil) {
+        reset(.demo(.desk))
+        image = Sample.desk.image()
+        message = error ?? "Режим Glass выключен"
     }
 
     func toggleCamera() {
@@ -171,6 +188,8 @@ final class ScannerModel: ObservableObject {
 
     func reset(_ input: Input) {
         generation += 1
+        glass?.stop()
+        glass = nil
         camera.stop()
         glasses.stop()
         cancelWork()
@@ -192,6 +211,7 @@ final class ScannerModel: ObservableObject {
     }
 
     func suspend() {
+        if glass != nil { leaveGlass(); return }
         voice.stop()
         if source.live { freeze() }
         else if working { cancelWork(); message = "Обработка остановлена" }
@@ -287,10 +307,7 @@ final class ScannerModel: ObservableObject {
             message = ""
             guard result != nil else { message = "Модель зрения недоступна"; return }
             if describe {
-                var names = Set<String>()
-                let summary = detections.filter { names.insert($0.name).inserted }
-                    .prefix(5).map(\.description).joined(separator: ". ")
-                answer(summary.isEmpty ? "Не вижу знакомых предметов" : summary)
+                answer(Detection.summary(detections))
             } else { reportMatch() }
         }
     }

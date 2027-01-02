@@ -3,6 +3,11 @@ import Foundation
 import CoreGraphics
 #endif
 
+func isRussian(_ text: String) -> Bool {
+    text.filter { ("а"..."я").contains($0.lowercased()) || $0.lowercased() == "ё" }.count * 2
+        > text.filter(\.isLetter).count
+}
+
 enum Command: Equatable {
     case describe, room, read, translate, clock, stop, camera, repeatAnswer
     case search(String)
@@ -64,6 +69,13 @@ struct Detection {
 
     func matches(_ key: String) -> Bool {
         key.isEmpty || Command.objectKey(name) == key
+    }
+
+    static func summary(_ objects: [Detection]) -> String {
+        var names = Set<String>()
+        let text = objects.filter { names.insert($0.name).inserted }
+            .prefix(5).map(\.description).joined(separator: ". ")
+        return text.isEmpty ? "Не вижу знакомых предметов" : text
     }
 }
 

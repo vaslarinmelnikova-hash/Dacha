@@ -112,6 +112,7 @@ struct PointingBuffer<Frame> {
     private var sample: (ray: FingerRay, frame: Frame, time: TimeInterval)?
 
     mutating func observe(_ ray: FingerRay?, frame: Frame, scale: CGFloat, at time: TimeInterval) {
+        if let sample, time - sample.time > 3 { self.sample = nil }
         guard let ray else { previous = nil; return }
         defer { previous = (ray, time) }
         guard let last = previous, time - last.time < 0.6,

@@ -134,11 +134,6 @@ struct DocumentScreen: View {
         }
     }
 
-    private func isRussian(_ text: String) -> Bool {
-        text.filter { ("а"..."я").contains($0.lowercased()) || $0.lowercased() == "ё" }.count * 2
-            > text.filter(\.isLetter).count
-    }
-
     private func read() {
         voice.speak(displayed, language: russian != showTranslation ? "ru-RU" : "en-US")
     }
