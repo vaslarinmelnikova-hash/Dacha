@@ -22,6 +22,9 @@ xcrun coremlcompiler compile Models/EfficientViT.mlpackage "$out"
 xcrun swiftc -swift-version 5 ASTRA/Core/Assistant.swift ASTRA/ObjectDetector.swift \
   Tools/CheckModels.swift -o "$out/check-models"
 "$out/check-models"
+xcrun swiftc -swift-version 5 ASTRA/Core/Assistant.swift ASTRA/Core/Glass.swift \
+  ASTRA/TextReader.swift Tools/CheckSigns.swift -o "$out/check-signs"
+"$out/check-signs"
 
 # This is an unsigned iPhone build, not the simulator binary.
 mkdir "$out/Payload"
