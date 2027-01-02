@@ -26,7 +26,7 @@ enum Command: Equatable {
         }
     }
 
-    private static func normalized(_ text: String) -> String {
+    static func normalized(_ text: String) -> String {
         text.lowercased().replacingOccurrences(of: "ё", with: "е")
             .split { !$0.isLetter && !$0.isNumber }.joined(separator: " ")
     }
@@ -81,7 +81,7 @@ enum GesturePose: String {
     }
 
     // Each finger contains MCP, PIP and tip, measured in image pixels.
-    static func classify(wrist: CGPoint, fingers: [[CGPoint]]) -> GesturePose? {
+    static func extendedFingers(wrist: CGPoint, fingers: [[CGPoint]]) -> [Bool]? {
         guard fingers.count == 4 else { return nil }
         func distance(_ p: CGPoint, _ q: CGPoint) -> CGFloat { hypot(p.x - q.x, p.y - q.y) }
         var flags = [Bool]()
@@ -95,6 +95,15 @@ enum GesturePose: String {
             else if reach < 0.12 { flags.append(false) }
             else { return nil }
         }
+        return flags
+    }
+
+    static func classify(wrist: CGPoint, fingers: [[CGPoint]]) -> GesturePose? {
+        guard let flags = extendedFingers(wrist: wrist, fingers: fingers) else { return nil }
+        return classify(flags)
+    }
+
+    static func classify(_ flags: [Bool]) -> GesturePose? {
         switch flags {
         case [true, true, true, true]: return .palm
         case [true, true, false, false]: return .victory

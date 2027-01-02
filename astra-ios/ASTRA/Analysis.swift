@@ -11,7 +11,7 @@ actor Analysis {
         return try detector.detect(image, room: room).sorted { $0.score > $1.score }
     }
 
-    func text(in image: CGImage) throws -> String {
+    func text(in image: CGImage, pointing: FingerRay? = nil) throws -> String {
         try Task.checkCancellation()
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
@@ -19,11 +19,24 @@ actor Analysis {
         request.automaticallyDetectsLanguage = true
         request.usesLanguageCorrection = true
         try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
-        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-            .joined(separator: "\n")
+        let lines = (request.results ?? []).compactMap { observation -> TextLine? in
+            guard let candidate = observation.topCandidates(1).first else { return nil }
+            if pointing != nil && candidate.confidence < 0.4 { return nil }
+            let rect = VNImageRectForNormalizedRect(observation.boundingBox, image.width, image.height)
+            return TextLine(text: candidate.string, rect: rect)
+        }
+        if let pointing {
+            return pointing.select(lines, in: CGSize(width: image.width, height: image.height)) ?? ""
+        }
+        return lines.map(\.text).joined(separator: "\n")
     }
 
     func gesture(in image: CGImage) -> GesturePose? {
+        guard case .pose(let pose) = hand(in: image) else { return nil }
+        return pose
+    }
+
+    func hand(in image: CGImage) -> HandSignal? {
         guard !Task.isCancelled else { return nil }
         let request = VNDetectHumanHandPoseRequest()
         request.maximumHandCount = 2
@@ -40,7 +53,7 @@ actor Analysis {
             [.indexMCP, .indexPIP, .indexTip], [.middleMCP, .middlePIP, .middleTip],
             [.ringMCP, .ringPIP, .ringTip], [.littleMCP, .littlePIP, .littleTip]
         ]
-        return GesturePose.classify(wrist: wrist, fingers: fingers.map { $0.compactMap(pixel) })
+        return HandSignal.classify(wrist: wrist, fingers: fingers.map { $0.compactMap(pixel) })
     }
 
     func clock(in image: CGImage) -> String? {
